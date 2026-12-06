@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Ultrasport 496 Rotor RPM Calculator</title>
+<style>
+  :root {
+    --bg: #eef3f8;
+    --card: #fff;
+    --ink: #1c2834;
+    --muted: #5c6b7a;
+    --line: #e3eaf1;
+    --blue: #1f6feb;
+    --ok: #1a9b4a;
+    --main-x: 61%;
+    --main-y: 31.8%;
+    --tail-x: 12.3%;
+    --tail-y: 57%;
+    --main-span: 85.8%;
+    --tail-span: 9.15%;
+    --main-thick: 8.5px;
+    --tail-thick: 4px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", "Noto Sans TC", sans-serif;
+    background: radial-gradient(1200px 500px at 70% -10%, #fff, var(--bg));
+    color: var(--ink);
+  }
+  .wrap {
+    max-width: 1180px;
+    margin: 28px auto;
+    display: grid;
+    grid-template-columns: 420px 1fr;
+    gap: 22px;
+    padding: 0 16px 32px;
+  }
+  .panel, .stage {
+    background: var(--card);
+    border-radius: 22px;
+    box-shadow: 0 10px 40px rgba(28, 60, 100, .08);
+  }
+  .panel { padding: 18px 18px 16px; }
+  h1 { font-size: 18px; margin: 8px 8px 2px; }
+  .sub { color: var(--muted); font-size: 12px; margin: 0 8px 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--muted); font-weight: 600; padding: 8px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 7px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td.desc { line-height: 1.25; }
+  td.desc small { display: block; color: var(--muted); }
+  .tag { display: inline-block; min-width: 16px; font-weight: 700; color: var(--blue); margin-right: 4px; }
+  input[type="number"] {
+    width: 92px; border: 1px solid #d5e0ea; border-radius: 8px;
+    padding: 6px 8px; font-size: 14px; text-align: right;
+  }
+  input:focus { outline: 2px solid #c9ddff; border-color: var(--blue); }
+  .ratio { font-variant-numeric: tabular-nums; }
+  .bar { display: flex; align-items: center; justify-content: space-between; margin-top: 12px; }
+  .status { font-weight: 800; letter-spacing: .04em; font-size: 13px; color: #9aa; }
+  .status.run { color: var(--ok); }
+  .unit { color: var(--muted); font-size: 13px; }
+  .btns { display: flex; gap: 10px; margin-top: 10px; }
+  button { border: 0; border-radius: 10px; padding: 10px 22px; font-weight: 700; cursor: pointer; font-size: 14px; }
+  #start { background: var(--blue); color: #fff; }
+  #stop { background: #fff; color: #e25b4a; border: 1.5px solid #f0b2a8; }
+  .note { font-size: 12.5px; color: #445; line-height: 1.55; margin: 12px 4px 0; }
+  .note b { color: #c0392b; }
+  .stage { position: relative; overflow: visible; padding: 18px 12px 16px; }
+  .caption {
+    position: absolute; left: 18px; top: 14px; background: #fff; border-radius: 14px;
+    padding: 10px 14px; box-shadow: 0 6px 18px rgba(0,0,0,.06); z-index: 5;
+  }
+  .caption strong { display: block; }
+  .caption span { color: var(--muted); font-size: 12px; }
+  .photo { position: relative; width: 100%; min-height: 220px; }
+  .photo img { width: 100%; height: auto; display: block; }
+  .missing {
+    display: none; margin: 24px 8px; padding: 14px;
+    border: 1px dashed #c5d3e0; border-radius: 12px; color: #667; font-size: 13px; line-height: 1.55;
+  }
+  .readouts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .readout {
+    background: #f7fafc;
+    border: 1px solid #d5e0ea;
+    border-radius: 10px;
+    padding: 6px 8px;
+    line-height: 1.25;
+  }
+  .readout b { display: block; font-size: 11px; color: var(--muted); font-weight: 700; }
+  .readout span { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rotor { position: absolute; z-index: 3; pointer-events: none; }
+  /* 側視：只有水平槳盤，繞垂直軸時以長短變化表示旋轉，不畫直立槳葉 */
+  #mainRotor {
+    left: var(--main-x);
+    top: var(--main-y);
+    width: var(--main-span);
+    height: var(--main-thick);
+    margin-left: calc(var(--main-span) / -2);
+    margin-top: calc(var(--main-thick) / -2);
+    border-radius: 3px;
+    overflow: hidden;
+    background: linear-gradient(90deg,
+      #e10600 0 4%, #fff 4% 8%, #e10600 8% 12%, #fff 12% 16%,
+      #fff 16% 84%,
+      #fff 84% 88%, #e10600 88% 92%, #fff 92% 96%, #e10600 96% 100%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.35);
+    transform-origin: center center;
+  }
+  #mainRotor.run { animation: sideSpin var(--spin, 1s) linear infinite; }
+  #tailRotor {
+    left: var(--tail-x);
+    top: var(--tail-y);
+    width: var(--tail-span);
+    aspect-ratio: 1;
+    margin-left: calc(var(--tail-span) / -2);
+    margin-top: calc(var(--tail-span) / -2);
+    transform-origin: center center;
+  }
+  #tailRotor.run { animation: spin var(--tspin, .4s) linear infinite; }
+  .blade {
+    position: absolute; left: 0; top: 50%;
+    width: 100%; height: var(--tail-thick);
+    margin-top: calc(var(--tail-thick) / -2);
+    border-radius: 1px;
+    background: linear-gradient(90deg,
+      #e10600 0 4%, #fff 4% 8%, #e10600 8% 12%, #fff 12% 16.67%,
+      #fff 16.67% 83.33%,
+      #fff 83.33% 88%, #e10600 88% 92%, #fff 92% 96%, #e10600 96% 100%);
+    box-shadow: 0 0 0 1px rgba(0,0,0,.4);
+    transform-origin: center center;
+  }
+  .blade.v { transform: rotate(90deg); }
+  @keyframes spin { to { transform: rotate(-360deg); } }
+  @keyframes sideSpin {
+    0%, 100% { transform: scaleX(1); }
+    25% { transform: scaleX(0.07); }
+    50% { transform: scaleX(1); }
+    75% { transform: scaleX(0.07); }
+  }
+  @media (max-width: 900px) {
+    .wrap { grid-template-columns: 1fr; }
+    .readouts { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="panel">
+    <h1>Ultrasport 496 Rotor RPM Calculator</h1>
+    <p class="sub">Engine / Propeller / BGB / Main rotor / TGB / Tail rotor</p>
+    <table>
+      <thead><tr><th>Description</th><th>RPM</th><th>RATIO</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="bar">
+      <div id="status" class="status">PAUSED</div>
+      <div class="unit">Unit: RPM</div>
+    </div>
+    <div class="btns">
+      <button id="start">ENG Start</button>
+      <button id="stop">ENG Stop</button>
+    </div>
+    <p class="note" id="msg">
+      <b>擇一欄位輸入 RPM</b> → 按 ENG Start，依標註轉速的 RATIO 填入其餘欄位。主旋翼為側視水平槳盤，尾旋翼在環內逆時針旋轉。ENG Stop 清空並暫停。
+    </p>
+  </section>
+  <section class="stage">
+    <div class="caption">
+      <strong>Ultrasport 496</strong>
+      <span>2 main rotor blades · 4 tail rotor blades</span>
+    </div>
+    <div class="photo">
+      <img id="heli" alt="Ultrasport 496" />
+      <div class="missing" id="missing">
+        照片沒載入。請把直升機圖檔命名為 <b>image.webp</b>，與這個 HTML 放在同一個資料夾後重新整理。
+      </div>
+      <div id="mainRotor" class="rotor"></div>
+      <div id="tailRotor" class="rotor">
+        <div class="blade"></div>
+        <div class="blade v"></div>
+      </div>
+    </div>
+    <div class="readouts" id="readouts"></div>
+  </section>
+</div>
+<script>
+const NOMINAL = [
+  { id: "eng", tag: "A", name: "Engine", zh: "引擎", rpm: 5300 },
+  { id: "prop", tag: "B", name: "Reduction Gearbox", zh: "減速箱", rpm: 2181 },
+  { id: "s71", tag: "C", name: "Sprocket (71 Teeth)", zh: "71齒皮帶輪", rpm: 2181 },
+  { id: "s67", tag: "D", name: "Sprocket (67 Teeth)", zh: "67齒鏈輪", rpm: 2311 },
+  { id: "bgbi", tag: "E", name: "BGB Input Shaft", zh: "BGB 輸入", rpm: 2311 },
+  { id: "bgbo", tag: "F", name: "BGB Output Shaft", zh: "BGB 輸出", rpm: 2249 },
+  { id: "main", tag: "G", name: "Main rotor shaft", zh: "主旋翼", rpm: 538 },
+  { id: "tgb", tag: "H", name: "TGB Drive Shaft", zh: "尾傳動軸", rpm: 6748 },
+  { id: "tail", tag: "I", name: "Tail rotor blade", zh: "尾旋翼", rpm: 5166 }
+];
+NOMINAL.forEach(r => r.ratio = r.rpm / 5300);
+const rows = document.getElementById("rows");
+const readouts = document.getElementById("readouts");
+let lastEdited = null;
+NOMINAL.forEach(r => {
+  const tr = document.createElement("tr");
+  tr.innerHTML = `<td class="desc"><span class="tag">${r.tag}</span>${r.name}<small>${r.zh}</small></td>
+    <td><input type="number" id="${r.id}" step="1" min="0" /></td>
+    <td class="ratio">${r.ratio.toFixed(4)}</td>`;
+  rows.appendChild(tr);
+  document.getElementById(r.id).addEventListener("input", () => { lastEdited = r.id; });
+  const box = document.createElement("div");
+  box.className = "readout";
+  box.id = "box-" + r.id;
+  box.innerHTML = `<b>${r.tag} ${r.zh}</b><span>—</span>`;
+  readouts.appendChild(box);
+});
+const heli = document.getElementById("heli");
+const missing = document.getElementById("missing");
+const names = ["image.webp", "image.png", "image.jpg", "image.jpeg", "ultrasport496.webp"];
+function tryPhoto(i) {
+  if (i >= names.length) { heli.style.display = "none"; missing.style.display = "block"; return; }
+  const probe = new Image();
+  probe.onload = () => { heli.src = names[i]; heli.style.display = "block"; missing.style.display = "none"; };
+  probe.onerror = () => tryPhoto(i + 1);
+  probe.src = names[i];
+}
+tryPhoto(0);
+const status = document.getElementById("status");
+const msg = document.getElementById("msg");
+const mainR = document.getElementById("mainRotor");
+const tailR = document.getElementById("tailRotor");
+function showBox(id, text) {
+  document.querySelector("#box-" + id + " span").textContent = text;
+}
+document.getElementById("start").onclick = () => {
+  const filled = NOMINAL.filter(r => document.getElementById(r.id).value.trim() !== "");
+  const src = (lastEdited && NOMINAL.find(r => r.id === lastEdited && document.getElementById(r.id).value.trim() !== ""))
+    || filled[0] || NOMINAL[0];
+  const raw = document.getElementById(src.id).value.trim();
+  const value = raw === "" ? src.rpm : +raw;
+  if (!(value > 0)) return;
+  const scale = value / src.rpm;
+  const live = {};
+  NOMINAL.forEach(r => {
+    const n = Math.round(r.rpm * scale);
+    live[r.id] = n;
+    document.getElementById(r.id).value = n;
+    showBox(r.id, n + " RPM");
+  });
+  mainR.style.setProperty("--spin", Math.max(0.25, 150 / Math.max(live.main, 1)) + "s");
+  tailR.style.setProperty("--tspin", Math.max(0.08, 70 / Math.max(live.tail, 1)) + "s");
+  mainR.classList.add("run");
+  tailR.classList.add("run");
+  status.textContent = "RUNNING";
+  status.classList.add("run");
+  msg.innerHTML = `<b>計算完成 / Calculated.</b> 基準：${src.name} = ${Math.round(value)} RPM。主旋翼 ${live.main} · 尾旋翼 ${live.tail}。`;
+};
+document.getElementById("stop").onclick = () => {
+  NOMINAL.forEach(r => {
+    document.getElementById(r.id).value = "";
+    showBox(r.id, "—");
+  });
+  mainR.classList.remove("run");
+  tailR.classList.remove("run");
+  status.textContent = "PAUSED";
+  status.classList.remove("run");
+  lastEdited = null;
+  msg.innerHTML = "已清空並暫停。擇一欄位輸入 RPM → ENG Start。";
+};
+</script>
+</body>
+</html>
